@@ -194,3 +194,22 @@
 - 在資料量實驗中，stride4（run16、run18）的 `loss_gap` 最大（3.13、3.36），符合資料越少越容易 overfit 的預期。
 
 另：本機 results 目錄中第一個名稱含 baseline 的組別是 run01（單 seed），所以 delta 欄位顯示 "no baseline std"；要與 run04 比較時，需只放 v3 的結果或改用 run04 作基準（可沿用 gate_test 的 `--baseline` 做法，留待下次）。
+
+補充（2026-11-29 例行整理）：過去 24 小時遠端只有 `yolo-model-design` 的 dbdfaa4（overfitting 指標），其他分支無新提交。本輪完成上次留下的項目：`scripts/summarize_colab_runs.py` 新增 `--baseline runNN`，可明確指定基準組（比對組名 `runNN` 或 `runNN_<名稱>`），找不到時列出現有組別並中止；未指定時仍沿用舊規則（第一個名稱含 baseline 的組別）。以本機 81 個 run 實跑 `python3 scripts/summarize_colab_runs.py colab_runs/local/results out.csv --md --baseline run04`（節錄，基準 run04 mAP50 0.7271 ± 0.0194，雜訊門檻 ±0.039）：
+
+| group | n | mAP50 mean | std | delta | verdict |
+|---|---|---|---|---|---|
+| run09 offlineflip | 3 | 0.7415 | 0.0164 | +0.0145 | within noise |
+| run12 offlineflip img416 | 5 | 0.7583 | 0.0257 | +0.0312 | within noise |
+| run14 noparked offlineflip | 5 | 0.7483 | 0.0206 | +0.0212 | within noise |
+| run16 noparked stride4 | 3 | 0.6305 | 0.0102 | -0.0966 | above noise |
+| run19 flip hsv | 3 | 0.7491 | 0.0089 | +0.0220 | within noise |
+| run21 flip mosaic close25 | 3 | 0.8627 | 0.0146 | +0.1356 | above noise |
+| run23 flip mosaic noclose | 5 | 0.8640 | 0.0140 | +0.1369 | above noise |
+| run24 flip mosaic scale | 5 | 0.9123 | 0.0110 | +0.1852 | above noise |
+| run25 flip mosaic scale09 | 3 | 0.9094 | 0.0066 | +0.1823 | above noise |
+
+判讀注意：
+- 以 run04 為基準後，單純的 flip／hsv／img416／loss 權重調整都落在雜訊內，超出雜訊的提升只來自 mosaic（run21、23）與 mosaic＋scale（run24、25），與先前結論一致。
+- 資料量減半或減至 1/4（run15–18）的下降超出雜訊。
+- run01–03 使用 v2 資料集，test 集不同，表中的 delta 不具比較意義；單 seed 組（run05–08、10、11）只能當參考。

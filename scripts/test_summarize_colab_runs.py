@@ -4,7 +4,8 @@
 """
 import unittest
 
-from summarize_colab_runs import delta_vs_baseline, overfit_markdown, overfit_metrics, to_markdown
+from summarize_colab_runs import (delta_vs_baseline, find_baseline, overfit_markdown,
+                                  overfit_metrics, parse_args, to_markdown)
 
 
 class DeltaTest(unittest.TestCase):
@@ -28,6 +29,30 @@ class DeltaTest(unittest.TestCase):
         self.assertEqual(len(md.splitlines()), 4)
         self.assertIn("| x | 1 | 0.8000 | - |", md)
 
+
+class ExplicitBaselineTest(unittest.TestCase):
+    GROUPS = {"run01_v2raw5class_baseline": [0.6], "run04_v3dynamic2class_baseline": [0.70, 0.74],
+              "run040_other": [0.9], "run09_offlineflip": [0.80]}
+
+    def test_find_by_prefix(self):
+        self.assertEqual(find_baseline(self.GROUPS, "run04"), "run04_v3dynamic2class_baseline")
+        self.assertEqual(find_baseline(self.GROUPS, "run040_other"), "run040_other")
+
+    def test_missing_prefix(self):
+        with self.assertRaises(KeyError):
+            find_baseline(self.GROUPS, "run99")
+
+    def test_explicit_base_overrides_first_match(self):
+        out = delta_vs_baseline(self.GROUPS, base="run04_v3dynamic2class_baseline")
+        self.assertEqual(out["run04_v3dynamic2class_baseline"][1], "baseline")
+        self.assertAlmostEqual(out["run09_offlineflip"][0], 0.08)
+        self.assertEqual(out["run09_offlineflip"][1], "above noise")
+        self.assertEqual(delta_vs_baseline(self.GROUPS)["run09_offlineflip"][1], "no baseline std")
+
+    def test_parse_args(self):
+        self.assertEqual(parse_args(["d", "--md", "--baseline", "run04", "o.csv"]),
+                         (True, "run04", ["d", "o.csv"]))
+        self.assertEqual(parse_args([]), (False, None, []))
 
 
 def _row(epoch, m50, train, val):

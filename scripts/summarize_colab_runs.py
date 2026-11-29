@@ -1,11 +1,13 @@
 """Summarize real Colab runs under colab_runs/local/results.
 
-Usage: python3 -I summarize_colab_runs.py [results_dir] [out.csv] [--md]
+Usage: python3 -I summarize_colab_runs.py [results_dir] [out.csv] [--md] [--baseline runNN]
 
 Each run dir holds runs/<run_id>/results.csv (Ultralytics). Takes the best epoch (max mAP50)
 per run, groups runs by name with the seed suffix (sN) removed, and prints mean/std of mAP50
 across seeds plus the delta against the baseline group (flagged 'above noise' only when
 |delta| > 2 x baseline std). Writes per-run rows to out.csv (default colab_runs_summary.csv).
+The baseline group is the first one whose name contains 'baseline' unless --baseline runNN picks
+it explicitly (matches the group 'runNN' or 'runNN_<name>', e.g. --baseline run04).
 
 Overfitting indicators (P6) per run, from the same results.csv:
   loss_gap     val total loss - train total loss (box+cls+dfl) at the best epoch
@@ -16,9 +18,19 @@ import csv, glob, os, re, statistics as st, sys
 from collections import defaultdict
 
 
-def delta_vs_baseline(groups, baseline_key="baseline"):
-    """Return {group: (delta, verdict)} against the first group whose name has baseline_key."""
-    base = next((g for g in groups if baseline_key in g), None)
+def find_baseline(groups, run_prefix):
+    """Return the group named run_prefix or run_prefix_<anything>; KeyError if none."""
+    for g in groups:
+        if g == run_prefix or g.startswith(run_prefix + "_"):
+            return g
+    raise KeyError(f"baseline group {run_prefix!r} not found; groups: {sorted(groups)}")
+
+
+def delta_vs_baseline(groups, baseline_key="baseline", base=None):
+    """Return {group: (delta, verdict)} against base, or else the first group whose name has
+    baseline_key."""
+    if base is None:
+        base = next((g for g in groups if baseline_key in g), None)
     if base is None:
         return {}
     bv = groups[base]
@@ -77,8 +89,24 @@ def to_markdown(groups, deltas):
     return "\n".join(lines)
 
 
+def parse_args(argv):
+    """Return (md, baseline, positional args)."""
+    md, baseline, rest = False, None, []
+    it = iter(argv)
+    for a in it:
+        if a == "--md":
+            md = True
+        elif a == "--baseline":
+            baseline = next(it, None)
+            if baseline is None:
+                sys.exit("--baseline needs a run prefix, e.g. --baseline run04")
+        else:
+            rest.append(a)
+    return md, baseline, rest
+
+
 def main():
-    args = [a for a in sys.argv[1:] if a != "--md"]
+    md, baseline, args = parse_args(sys.argv[1:])
     root = args[0] if len(args) > 0 else "colab_runs/local/results"
     out = args[1] if len(args) > 1 else "colab_runs_summary.csv"
 
@@ -110,13 +138,14 @@ def main():
     groups = defaultdict(list)
     for r in rows:
         groups[r["group"]].append(float(r["mAP50"]))
-    deltas = delta_vs_baseline(groups)
+    base = find_baseline(groups, baseline) if baseline else None
+    deltas = delta_vs_baseline(groups, base=base)
     print("group", "n", "mAP50_mean", "mAP50_std", "delta_vs_baseline", "verdict", sep="\t")
     for g, v in groups.items():
         d, verdict = deltas.get(g, (None, "-"))
         print(g, len(v), f"{st.mean(v):.4f}", f"{st.stdev(v):.4f}" if len(v) > 1 else "-",
               f"{d:+.4f}" if d is not None else "-", verdict, sep="\t")
-    if "--md" in sys.argv:
+    if md:
         print(to_markdown(groups, deltas))
         print()
         print(overfit_markdown(rows))
