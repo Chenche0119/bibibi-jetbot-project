@@ -213,3 +213,14 @@
 - 以 run04 為基準後，單純的 flip／hsv／img416／loss 權重調整都落在雜訊內，超出雜訊的提升只來自 mosaic（run21、23）與 mosaic＋scale（run24、25），與先前結論一致。
 - 資料量減半或減至 1/4（run15–18）的下降超出雜訊。
 - run01–03 使用 v2 資料集，test 集不同，表中的 delta 不具比較意義；單 seed 組（run05–08、10、11）只能當參考。
+
+補充（2026-11-30 例行整理）：過去 24 小時所有遠端分支皆無新提交。本輪在 `scripts/summarize_gate_test.py` 新增 `--csv out.csv`：把每個 run 解析到的全部指標（含兩個 conf 下各類別的 AP50 與 P／R，不只表格顯示的 5 欄）存成一列一 run 的 CSV，方便之後 run28 以後的組別與 run26／27 並列比較，不必重新解析 log。以本機 6 支 log 執行 `python3 scripts/summarize_gate_test.py ~/yolo_tmp/v4/logs --csv gate_test_runs.csv`（6 列 × 11 指標），補看先前表格沒列出的欄位（conf 0.001，mean ± std，n=3）：
+
+| 組別 | person AP50 | dynamic_obstacle AP50 | P | R |
+|---|---|---|---|---|
+| run26 對照 | 0.366 ± 0.046 | 0.625 ± 0.090 | 0.741 ± 0.145 | 0.421 ± 0.034 |
+| run27 加 gate | 0.767 ± 0.020 | 0.830 ± 0.009 | 0.837 ± 0.077 | 0.704 ± 0.078 |
+
+判讀：
+- dynamic_obstacle 也明顯提升（+0.21），但幅度小於 person（+0.40），新場景落差主要在人。
+- 提升主要來自 recall（0.42 → 0.70），precision 的差異落在 run26 的大標準差內；run26 在新場景主要是「漏抓」而非「誤判」。

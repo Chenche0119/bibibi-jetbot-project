@@ -1,6 +1,6 @@
 """Summarize gate_test results from local run logs (run26 / run27 style).
 
-Usage: python3 summarize_gate_test.py [logs_dir] [--md] [--baseline runNN]
+Usage: python3 summarize_gate_test.py [logs_dir] [--md] [--baseline runNN] [--csv out.csv]
 
 The v4 run scripts print the held-out gate_test evaluation only to stdout, so results.csv
 does not hold it. This script reads <logs_dir>/run*.log and pulls, per run:
@@ -9,9 +9,11 @@ does not hold it. This script reads <logs_dir>/run*.log and pulls, per run:
 Runs are grouped by name with the seed suffix (sN) removed and reported as mean / std.
 With --baseline runNN, every other group also gets, per metric, the delta against that group and a
 verdict ('above noise' only when |delta| > 2 x baseline std, the same rule as summarize_colab_runs).
+With --csv out.csv, every parsed metric of every run (including per-class AP50 for both conf values,
+not only the columns shown in the table) is written as one row per run, for later comparison.
 gate_test is evaluation-only: it must not be used to pick epochs, conf thresholds or seeds.
 """
-import glob, os, re, statistics as st, sys
+import csv, glob, os, re, statistics as st, sys
 from collections import defaultdict
 
 TEST_RE = re.compile(r"^mAP50 ([\d.]+) mAP50-95 ([\d.]+) P ([\d.]+) R ([\d.]+)")
@@ -103,8 +105,21 @@ def comparison_markdown(comparison, baseline, keys=KEYS):
     return "\n".join(lines)
 
 
+def write_csv(runs, path):
+    """Write one row per run: run_id, group, then every metric seen in any run (sorted, '' if absent)."""
+    cols = sorted({k for m in runs.values() for k in m})
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["run_id", "group"] + cols)
+        for run_id in sorted(runs):
+            m = runs[run_id]
+            w.writerow([run_id, group_name(run_id)] + [m.get(k, "") for k in cols])
+    return cols
+
+
 def parse_args(argv):
-    md, baseline, rest = False, None, []
+    """Return (md, baseline, csv_path, positional)."""
+    md, baseline, csv_path, rest = False, None, None, []
     it = iter(argv)
     for a in it:
         if a == "--md":
@@ -113,13 +128,17 @@ def parse_args(argv):
             baseline = next(it, None)
             if baseline is None:
                 sys.exit("--baseline needs a group name, e.g. --baseline run26")
+        elif a == "--csv":
+            csv_path = next(it, None)
+            if csv_path is None:
+                sys.exit("--csv needs an output path, e.g. --csv gate_test_runs.csv")
         else:
             rest.append(a)
-    return md, baseline, rest
+    return md, baseline, csv_path, rest
 
 
 def main():
-    md, baseline, args = parse_args(sys.argv[1:])
+    md, baseline, csv_path, args = parse_args(sys.argv[1:])
     root = args[0] if args else os.path.expanduser("~/yolo_tmp/v4/logs")
     runs = {}
     for path in sorted(glob.glob(os.path.join(root, "run*.log"))):
@@ -140,6 +159,9 @@ def main():
         else:
             for g, row in sorted(comparison.items()):
                 print(f"{g} vs {baseline}", *(f"{k}={d:+.3f} {v}" for k, (d, v) in row.items()), sep="\t")
+    if csv_path:
+        cols = write_csv(runs, csv_path)
+        print(f"wrote {len(runs)} rows x {len(cols)} metrics to {csv_path}")
     print(f"{len(runs)} run logs parsed from {root}")
 
 

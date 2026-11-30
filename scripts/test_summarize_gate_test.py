@@ -2,10 +2,10 @@
 
     python3 test_summarize_gate_test.py
 """
-import unittest
+import csv, os, tempfile, unittest
 
 from summarize_gate_test import (compare_to_baseline, comparison_markdown, parse_args, parse_log,
-                                 summarize, to_markdown)
+                                 summarize, to_markdown, write_csv)
 
 LOG = (
     "progress 10%\rprogress 100%\n"
@@ -65,7 +65,24 @@ class BaselineTest(unittest.TestCase):
     def test_markdown_and_args(self):
         c = compare_to_baseline(self.s, "run26", ["a"])
         self.assertIn("| run27 | +0.345 (above noise) |", comparison_markdown(c, "run26", ["a"]))
-        self.assertEqual(parse_args(["logs", "--baseline", "run26", "--md"]), (True, "run26", ["logs"]))
+        self.assertEqual(parse_args(["logs", "--baseline", "run26", "--md"]),
+                         (True, "run26", None, ["logs"]))
+        self.assertEqual(parse_args(["--csv", "o.csv", "logs"]), (False, None, "o.csv", ["logs"]))
+
+
+class CsvTest(unittest.TestCase):
+    def test_write_csv(self):
+        runs = {"run27s1": parse_log(LOG), "run26": {"test_mAP50": 0.88}}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "out.csv")
+            cols = write_csv(runs, path)
+            with open(path, encoding="utf-8") as fh:
+                rows = list(csv.DictReader(fh))
+        self.assertIn("gate0.001_dynamic_obstacle_AP50", cols)
+        self.assertEqual([r["run_id"] for r in rows], ["run26", "run27s1"])
+        self.assertEqual(rows[1]["group"], "run27")
+        self.assertEqual(rows[1]["gate0.001_dynamic_obstacle_AP50"], "0.825")
+        self.assertEqual(rows[0]["gate0.001_mAP50"], "")
 
 
 if __name__ == "__main__":
