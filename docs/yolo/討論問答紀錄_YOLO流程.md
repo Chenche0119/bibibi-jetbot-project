@@ -224,3 +224,14 @@
 判讀：
 - dynamic_obstacle 也明顯提升（+0.21），但幅度小於 person（+0.40），新場景落差主要在人。
 - 提升主要來自 recall（0.42 → 0.70），precision 的差異落在 run26 的大標準差內；run26 在新場景主要是「漏抓」而非「誤判」。
+
+補充（2026-12-01 例行整理）：過去 24 小時遠端只有 11/30 的 `--csv` 提交（已在本分支），無其他新提交。本輪在 `scripts/summarize_gate_test.py` 新增衍生指標 `gap0.001_mAP50` = 原 test mAP50 − gate_test mAP50（conf 0.001），直接量化「換到新場景掉多少」，並納入表格與 `--baseline` 比較。以本機 6 支 log 執行 `python3 scripts/summarize_gate_test.py ~/yolo_tmp/v4/logs --md --baseline run26`（mean ± std，n=3）：
+
+| 組別 | test mAP50 | gate mAP50 | gap |
+|---|---|---|---|
+| run26 對照 | 0.886 ± 0.004 | 0.496 ± 0.068 | 0.390 ± 0.071 |
+| run27 加 gate | 0.885 ± 0.010 | 0.799 ± 0.006 | 0.086 ± 0.015 |
+
+判讀：
+- 加入 gate 資料後落差從 0.39 降到 0.09（−0.30，超出雜訊），而原 test mAP50 不變（−0.001，雜訊內），代表新資料沒有犧牲原場景。
+- run27 仍有約 0.09 的落差，之後新增場景資料的組別可用 gap 是否再縮小作為主要判準；gate_test 仍只作評估，不用來挑 epoch、conf 或 seed。

@@ -28,6 +28,12 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(m["gate0.001_person_AP50"], 0.785)
         self.assertEqual(m["gate0.25_R"], 0.673)
         self.assertNotIn("gate0.25_person_AP50", m)
+        self.assertAlmostEqual(m["gap0.001_mAP50"], 0.069)
+
+    def test_gap_needs_both(self):
+        self.assertNotIn("gap0.001_mAP50", parse_log("mAP50 0.874 mAP50-95 0.516 P 0.83 R 0.818\n"))
+        self.assertNotIn("gap0.001_mAP50",
+                         parse_log("gate_test conf=0.001: mAP50 0.805 mAP50-95 0.366 P 0.847 R 0.743\n"))
 
     def test_group_and_markdown(self):
         runs = {"run27": {"gate0.001_mAP50": 0.8}, "run27s1": {"gate0.001_mAP50": 0.7},

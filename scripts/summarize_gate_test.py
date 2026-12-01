@@ -9,6 +9,8 @@ does not hold it. This script reads <logs_dir>/run*.log and pulls, per run:
 Runs are grouped by name with the seed suffix (sN) removed and reported as mean / std.
 With --baseline runNN, every other group also gets, per metric, the delta against that group and a
 verdict ('above noise' only when |delta| > 2 x baseline std, the same rule as summarize_colab_runs).
+Each run also gets a derived gap0.001_mAP50 = test mAP50 - gate_test mAP50 (conf=0.001): how much
+accuracy is lost when moving from the original test split to the new gate scene (smaller is better).
 With --csv out.csv, every parsed metric of every run (including per-class AP50 for both conf values,
 not only the columns shown in the table) is written as one row per run, for later comparison.
 gate_test is evaluation-only: it must not be used to pick epochs, conf thresholds or seeds.
@@ -36,7 +38,14 @@ def parse_log(text):
             out[f"gate{conf}_{m.group(1)}_AP50"] = float(m.group(2))
         elif line.strip() and not line.startswith(" "):
             conf = None  # per-class lines only follow their gate_test header
-    return out
+    return add_derived(out)
+
+
+def add_derived(metrics):
+    """Add gap0.001_mAP50 (test - gate_test at conf=0.001) when both values are present."""
+    if "test_mAP50" in metrics and "gate0.001_mAP50" in metrics:
+        metrics["gap0.001_mAP50"] = round(metrics["test_mAP50"] - metrics["gate0.001_mAP50"], 6)
+    return metrics
 
 
 def group_name(run_id):
@@ -55,7 +64,8 @@ def summarize(runs, keys):
             for g, d in groups.items()}
 
 
-KEYS = ["test_mAP50", "gate0.001_mAP50", "gate0.001_person_AP50", "gate0.25_mAP50", "gate0.25_R"]
+KEYS = ["test_mAP50", "gate0.001_mAP50", "gap0.001_mAP50", "gate0.001_person_AP50", "gate0.25_mAP50",
+        "gate0.25_R"]
 
 
 def to_markdown(summary, keys=KEYS):
