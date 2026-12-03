@@ -246,3 +246,15 @@
 判讀：
 - 在部署門檻 conf=0.25，F1 由 0.52 升到 0.76（+0.24，超出雜訊），且 run27 的 std 明顯較小，結果更穩定。
 - F1 只是 P、R 的綜合，不取代 mAP50；gate_test 仍只作評估，不用來挑 epoch、conf 或 seed。
+
+補充（2026-12-03 例行整理）：過去 24 小時遠端只有 12/02 的 `gate{conf}_F1` 提交（已在本分支），無其他新提交。本輪在 `scripts/summarize_gate_test.py` 新增 `--keys k1,k2,...`，讓表格、逐 run 輸出與 `--baseline` 比較改用指定指標（預設仍為原 KEYS，輸出不變）；指定的指標若不在任何 log 中，會列出可用指標並以錯誤結束。以本機 6 支 log 執行 `--md --baseline run26 --keys gate0.25_P,gate0.25_R,gate0.25_F1,gate0.25_person_AP50,gate0.25_dynamic_obstacle_AP50`（mean ± std，n=3）：
+
+| 組別 | gate0.25 P | gate0.25 R | person AP50 | dynamic_obstacle AP50 |
+|---|---|---|---|---|
+| run26 對照 | 0.877 ± 0.085 | 0.367 ± 0.059 | 0.240 ± 0.020 | 0.475 ± 0.097 |
+| run27 加 gate | 0.870 ± 0.075 | 0.678 ± 0.059 | 0.567 ± 0.099 | 0.750 ± 0.011 |
+
+判讀：
+- 在部署門檻 conf=0.25，P 幾乎不變（−0.007，雜訊內），R 升 +0.31（超出雜訊），與 conf=0.001 時的結論一致：run26 的問題是漏抓，不是誤判。
+- 兩類 AP50 都超出雜訊提升（person +0.33、dynamic_obstacle +0.28），但 run27 的 person AP50 標準差（0.099）仍大，person 在新場景的穩定度是下一步要觀察的重點。
+- gate_test 仍只作評估，不用來挑 epoch、conf 或 seed。

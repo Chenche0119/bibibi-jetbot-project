@@ -1,6 +1,6 @@
 """Summarize gate_test results from local run logs (run26 / run27 style).
 
-Usage: python3 summarize_gate_test.py [logs_dir] [--md] [--baseline runNN] [--csv out.csv]
+Usage: python3 summarize_gate_test.py [logs_dir] [--md] [--baseline runNN] [--csv out.csv] [--keys k1,k2]
 
 The v4 run scripts print the held-out gate_test evaluation only to stdout, so results.csv
 does not hold it. This script reads <logs_dir>/run*.log and pulls, per run:
@@ -14,6 +14,9 @@ accuracy is lost when moving from the original test split to the new gate scene 
 and gate{conf}_F1 = 2PR/(P+R) at each conf (gate0.25_F1 is the deployment-threshold balance of P and R).
 With --csv out.csv, every parsed metric of every run (including per-class AP50 for both conf values,
 not only the columns shown in the table) is written as one row per run, for later comparison.
+With --keys k1,k2,... the table, per-run lines and baseline comparison use those metrics instead of the
+default KEYS (e.g. --keys gate0.25_P,gate0.25_R,gate0.25_dynamic_obstacle_AP50); a key not found in any
+parsed log is an error that lists the available keys.
 gate_test is evaluation-only: it must not be used to pick epochs, conf thresholds or seeds.
 """
 import csv, glob, os, re, statistics as st, sys
@@ -133,8 +136,8 @@ def write_csv(runs, path):
 
 
 def parse_args(argv):
-    """Return (md, baseline, csv_path, positional)."""
-    md, baseline, csv_path, rest = False, None, None, []
+    """Return (md, baseline, csv_path, keys or None, positional)."""
+    md, baseline, csv_path, keys, rest = False, None, None, None, []
     it = iter(argv)
     for a in it:
         if a == "--md":
@@ -147,13 +150,26 @@ def parse_args(argv):
             csv_path = next(it, None)
             if csv_path is None:
                 sys.exit("--csv needs an output path, e.g. --csv gate_test_runs.csv")
+        elif a == "--keys":
+            raw = next(it, None)
+            keys = [k.strip() for k in (raw or "").split(",") if k.strip()]
+            if not keys:
+                sys.exit("--keys needs a comma-separated list, e.g. --keys gate0.25_P,gate0.25_R")
         else:
             rest.append(a)
-    return md, baseline, csv_path, rest
+    return md, baseline, csv_path, keys, rest
+
+
+def check_keys(runs, keys):
+    """Raise KeyError naming the unknown keys and the available ones if any key is in no parsed run."""
+    available = sorted({k for m in runs.values() for k in m})
+    unknown = [k for k in keys if k not in available]
+    if unknown:
+        raise KeyError(f"unknown metric(s) {unknown}; available: {available}")
 
 
 def main():
-    md, baseline, csv_path, args = parse_args(sys.argv[1:])
+    md, baseline, csv_path, keys, args = parse_args(sys.argv[1:])
     root = args[0] if args else os.path.expanduser("~/yolo_tmp/v4/logs")
     runs = {}
     for path in sorted(glob.glob(os.path.join(root, "run*.log"))):
@@ -161,16 +177,23 @@ def main():
             metrics = parse_log(fh.read())
         if metrics:
             runs[os.path.splitext(os.path.basename(path))[0]] = metrics
+    if keys is None:
+        keys = KEYS
+    elif runs:
+        try:
+            check_keys(runs, keys)
+        except KeyError as e:
+            sys.exit(e.args[0])
     for run_id, m in runs.items():
-        print(run_id, *(f"{k}={m[k]:.3f}" for k in KEYS if k in m), sep="\t")
-    summary = summarize(runs, KEYS)
+        print(run_id, *(f"{k}={m[k]:.3f}" for k in keys if k in m), sep="\t")
+    summary = summarize(runs, keys)
     if md:
-        print(to_markdown(summary))
+        print(to_markdown(summary, keys))
     if baseline:
-        comparison = compare_to_baseline(summary, baseline)
+        comparison = compare_to_baseline(summary, baseline, keys)
         if md:
             print()
-            print(comparison_markdown(comparison, baseline))
+            print(comparison_markdown(comparison, baseline, keys))
         else:
             for g, row in sorted(comparison.items()):
                 print(f"{g} vs {baseline}", *(f"{k}={d:+.3f} {v}" for k, (d, v) in row.items()), sep="\t")

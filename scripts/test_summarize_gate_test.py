@@ -4,8 +4,8 @@
 """
 import csv, os, tempfile, unittest
 
-from summarize_gate_test import (compare_to_baseline, comparison_markdown, parse_args, parse_log,
-                                 summarize, to_markdown, write_csv)
+from summarize_gate_test import (check_keys, compare_to_baseline, comparison_markdown, parse_args,
+                                 parse_log, summarize, to_markdown, write_csv)
 
 LOG = (
     "progress 10%\rprogress 100%\n"
@@ -77,8 +77,24 @@ class BaselineTest(unittest.TestCase):
         c = compare_to_baseline(self.s, "run26", ["a"])
         self.assertIn("| run27 | +0.345 (above noise) |", comparison_markdown(c, "run26", ["a"]))
         self.assertEqual(parse_args(["logs", "--baseline", "run26", "--md"]),
-                         (True, "run26", None, ["logs"]))
-        self.assertEqual(parse_args(["--csv", "o.csv", "logs"]), (False, None, "o.csv", ["logs"]))
+                         (True, "run26", None, None, ["logs"]))
+        self.assertEqual(parse_args(["--csv", "o.csv", "logs"]), (False, None, "o.csv", None, ["logs"]))
+
+
+class KeysTest(unittest.TestCase):
+    def test_parse_keys(self):
+        self.assertEqual(parse_args(["--keys", "gate0.25_P, gate0.25_R,", "logs"])[3:],
+                         (["gate0.25_P", "gate0.25_R"], ["logs"]))
+        for argv in (["--keys"], ["--keys", " , "]):
+            with self.assertRaises(SystemExit):
+                parse_args(argv)
+
+    def test_check_keys(self):
+        runs = {"run27": parse_log(LOG)}
+        check_keys(runs, ["gate0.001_dynamic_obstacle_AP50", "gate0.25_F1"])
+        with self.assertRaises(KeyError) as cm:
+            check_keys(runs, ["gate0.25_F1", "gate0.25_person_AP50"])
+        self.assertTrue(cm.exception.args[0].startswith("unknown metric(s) ['gate0.25_person_AP50'];"))
 
 
 class CsvTest(unittest.TestCase):
