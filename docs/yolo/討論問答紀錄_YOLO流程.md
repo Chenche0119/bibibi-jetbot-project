@@ -258,3 +258,15 @@
 - 在部署門檻 conf=0.25，P 幾乎不變（−0.007，雜訊內），R 升 +0.31（超出雜訊），與 conf=0.001 時的結論一致：run26 的問題是漏抓，不是誤判。
 - 兩類 AP50 都超出雜訊提升（person +0.33、dynamic_obstacle +0.28），但 run27 的 person AP50 標準差（0.099）仍大，person 在新場景的穩定度是下一步要觀察的重點。
 - gate_test 仍只作評估，不用來挑 epoch、conf 或 seed。
+
+補充（2026-12-04 例行整理）：過去 24 小時遠端無新提交（最新為 12/03 的 `--keys`）。本輪在 `scripts/summarize_gate_test.py` 新增衍生指標 `gate{conf}_min_class_AP50`：該 conf 下各類別 AP50 的最小值，用來看「最弱的類別」，避免 mAP50 平均掩蓋單一類別崩掉。不加入預設 KEYS（預設輸出不變），需以 `--keys` 指定，`--csv` 會自動輸出。以本機 6 支 log 執行 `--md --baseline run26 --keys gate0.001_mAP50,gate0.001_min_class_AP50,gate0.001_person_AP50,gate0.001_dynamic_obstacle_AP50`（conf=0.001，mean ± std，n=3）：
+
+| 組別 | mAP50 | 最弱類別 AP50 | person AP50 | dynamic_obstacle AP50 |
+|---|---|---|---|---|
+| run26 對照 | 0.496 ± 0.068 | 0.366 ± 0.046 | 0.366 ± 0.046 | 0.625 ± 0.090 |
+| run27 加 gate | 0.799 ± 0.006 | 0.767 ± 0.020 | 0.767 ± 0.020 | 0.830 ± 0.009 |
+
+判讀：
+- 兩組 6 支 run 的最弱類別都是 person，最弱類別 AP50 提升 +0.40（超出雜訊），比 mAP50 的 +0.30 更大：加 gate 資料主要補的是 person。
+- run27 兩類差距由 0.26 縮到 0.06，類別間較平衡；但 person 仍是瓶頸，後續設計（例如補 person 樣本或調整類別權重）應優先看這個指標。
+- gate_test 仍只作評估，不用來挑 epoch、conf 或 seed。

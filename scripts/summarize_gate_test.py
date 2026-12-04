@@ -11,7 +11,9 @@ With --baseline runNN, every other group also gets, per metric, the delta agains
 verdict ('above noise' only when |delta| > 2 x baseline std, the same rule as summarize_colab_runs).
 Each run also gets a derived gap0.001_mAP50 = test mAP50 - gate_test mAP50 (conf=0.001): how much
 accuracy is lost when moving from the original test split to the new gate scene (smaller is better),
-and gate{conf}_F1 = 2PR/(P+R) at each conf (gate0.25_F1 is the deployment-threshold balance of P and R).
+and gate{conf}_F1 = 2PR/(P+R) at each conf (gate0.25_F1 is the deployment-threshold balance of P and R),
+and gate{conf}_min_class_AP50 = the lowest per-class AP50 at that conf (the weakest class; mAP50 can hide one
+class collapsing while another holds up). It is not in the default KEYS; pick it with --keys.
 With --csv out.csv, every parsed metric of every run (including per-class AP50 for both conf values,
 not only the columns shown in the table) is written as one row per run, for later comparison.
 With --keys k1,k2,... the table, per-run lines and baseline comparison use those metrics instead of the
@@ -46,13 +48,19 @@ def parse_log(text):
 
 
 def add_derived(metrics):
-    """Add gap0.001_mAP50 (test - gate_test at conf=0.001) and gate{conf}_F1 (from P and R) when present."""
+    """Add gap0.001_mAP50 (test - gate_test at conf=0.001), gate{conf}_F1 (from P and R) and
+    gate{conf}_min_class_AP50 (lowest per-class AP50) when their inputs are present."""
     if "test_mAP50" in metrics and "gate0.001_mAP50" in metrics:
         metrics["gap0.001_mAP50"] = round(metrics["test_mAP50"] - metrics["gate0.001_mAP50"], 6)
     for conf in ("0.001", "0.25"):
         p, r = metrics.get(f"gate{conf}_P"), metrics.get(f"gate{conf}_R")
         if p is not None and r is not None and p + r > 0:
             metrics[f"gate{conf}_F1"] = round(2 * p * r / (p + r), 6)
+        prefix = f"gate{conf}_"
+        per_class = [v for k, v in metrics.items() if k.startswith(prefix) and k.endswith("_AP50")
+                     and k != f"{prefix}min_class_AP50"]
+        if per_class:
+            metrics[f"{prefix}min_class_AP50"] = min(per_class)
     return metrics
 
 
