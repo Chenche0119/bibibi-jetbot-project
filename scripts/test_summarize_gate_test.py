@@ -41,6 +41,21 @@ class ParseTest(unittest.TestCase):
         self.assertNotIn("gate0.25_min_class_AP50", m)  # conf=0.25 block has no per-class lines
         self.assertEqual(add_derived(dict(m))["gate0.001_min_class_AP50"], 0.785)  # idempotent
 
+    def test_per_class_gap(self):
+        m = parse_log(LOG)
+        self.assertEqual(m["test_person_AP50"], 0.9)
+        self.assertNotIn("test_Ultralytics_AP50", m)
+        self.assertNotIn("test_dynamic_obstacle_AP50", m)  # not printed under the test line in LOG
+        self.assertAlmostEqual(m["gap0.001_person_AP50"], 0.115)
+        self.assertNotIn("gap0.001_dynamic_obstacle_AP50", m)  # needs both splits
+        self.assertEqual(m["gate0.001_min_class_AP50"], 0.785)  # test_/gap_ keys do not leak into min
+
+    def test_test_class_lines_stop_at_other_line(self):
+        m = parse_log("mAP50 0.874 mAP50-95 0.516 P 0.83 R 0.818\nperson AP50 0.9 實例數 137\n"
+                      "Ultralytics 8.4.183\nbike AP50 0.1 實例數 3\n")
+        self.assertEqual(m["test_person_AP50"], 0.9)
+        self.assertNotIn("test_bike_AP50", m)
+
     def test_gap_needs_both(self):
         self.assertNotIn("gap0.001_mAP50", parse_log("mAP50 0.874 mAP50-95 0.516 P 0.83 R 0.818\n"))
         self.assertNotIn("gap0.001_mAP50",

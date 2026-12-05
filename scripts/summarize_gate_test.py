@@ -14,6 +14,9 @@ accuracy is lost when moving from the original test split to the new gate scene 
 and gate{conf}_F1 = 2PR/(P+R) at each conf (gate0.25_F1 is the deployment-threshold balance of P and R),
 and gate{conf}_min_class_AP50 = the lowest per-class AP50 at that conf (the weakest class; mAP50 can hide one
 class collapsing while another holds up). It is not in the default KEYS; pick it with --keys.
+The per-class lines printed under the test mAP50 line are parsed as test_{class}_AP50, and each class present on
+both splits gets gap0.001_{class}_AP50 = test_{class}_AP50 - gate0.001_{class}_AP50: which class loses the most
+when moving to the gate scene (smaller is better; pick with --keys, --csv includes them).
 With --csv out.csv, every parsed metric of every run (including per-class AP50 for both conf values,
 not only the columns shown in the table) is written as one row per run, for later comparison.
 With --keys k1,k2,... the table, per-run lines and baseline comparison use those metrics instead of the
@@ -27,15 +30,22 @@ from collections import defaultdict
 TEST_RE = re.compile(r"^mAP50 ([\d.]+) mAP50-95 ([\d.]+) P ([\d.]+) R ([\d.]+)")
 GATE_RE = re.compile(r"^gate_test conf=([\d.]+): mAP50 ([\d.]+) mAP50-95 ([\d.]+) P ([\d.]+) R ([\d.]+)")
 CLASS_RE = re.compile(r"^\s+(\S+) AP50 ([\d.]+) P ([\d.]+) R ([\d.]+)")
+TEST_CLASS_RE = re.compile(r"^(\S+) AP50 ([\d.]+) ")
 
 
 def parse_log(text):
     """Return a dict of metrics parsed from one run log (progress bars use \\r, so split on both)."""
-    out, conf = {}, None
+    out, conf, in_test = {}, None, False
     for line in re.split(r"[\r\n]+", text):
         if m := TEST_RE.match(line):
             out["test_mAP50"] = float(m.group(1))
-        elif m := GATE_RE.match(line):
+            conf, in_test = None, True
+            continue
+        if in_test and (m := TEST_CLASS_RE.match(line)):
+            out[f"test_{m.group(1)}_AP50"] = float(m.group(2))
+            continue
+        in_test = False  # test per-class lines only directly follow the test mAP50 line
+        if m := GATE_RE.match(line):
             conf = m.group(1)
             out[f"gate{conf}_mAP50"] = float(m.group(2))
             out[f"gate{conf}_P"] = float(m.group(4))
@@ -49,9 +59,15 @@ def parse_log(text):
 
 def add_derived(metrics):
     """Add gap0.001_mAP50 (test - gate_test at conf=0.001), gate{conf}_F1 (from P and R) and
-    gate{conf}_min_class_AP50 (lowest per-class AP50) when their inputs are present."""
+    gate{conf}_min_class_AP50 (lowest per-class AP50) and gap0.001_{class}_AP50 (test - gate_test per
+    class at conf=0.001) when their inputs are present."""
     if "test_mAP50" in metrics and "gate0.001_mAP50" in metrics:
         metrics["gap0.001_mAP50"] = round(metrics["test_mAP50"] - metrics["gate0.001_mAP50"], 6)
+    for k in [k for k in metrics if k.startswith("test_") and k.endswith("_AP50")]:
+        cls = k[len("test_"):-len("_AP50")]
+        gate = metrics.get(f"gate0.001_{cls}_AP50")
+        if gate is not None:
+            metrics[f"gap0.001_{cls}_AP50"] = round(metrics[k] - gate, 6)
     for conf in ("0.001", "0.25"):
         p, r = metrics.get(f"gate{conf}_P"), metrics.get(f"gate{conf}_R")
         if p is not None and r is not None and p + r > 0:

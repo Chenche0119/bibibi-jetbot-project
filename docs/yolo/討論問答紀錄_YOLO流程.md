@@ -270,3 +270,16 @@
 - 兩組 6 支 run 的最弱類別都是 person，最弱類別 AP50 提升 +0.40（超出雜訊），比 mAP50 的 +0.30 更大：加 gate 資料主要補的是 person。
 - run27 兩類差距由 0.26 縮到 0.06，類別間較平衡；但 person 仍是瓶頸，後續設計（例如補 person 樣本或調整類別權重）應優先看這個指標。
 - gate_test 仍只作評估，不用來挑 epoch、conf 或 seed。
+
+補充（2026-12-05 例行整理）：過去 24 小時遠端無新提交（最新為 12/04 的 `gate{conf}_min_class_AP50`）。本輪讓 `scripts/summarize_gate_test.py` 解析原 test 切分在 mAP50 行下方印出的各類別 AP50（`test_{class}_AP50`，原本未解析），並衍生 `gap0.001_{class}_AP50` = test 類別 AP50 − gate_test 類別 AP50（conf=0.001），看「換到 gate 場景時哪一類掉最多」（越小越好）。不加入預設 KEYS（預設輸出不變），需以 `--keys` 指定，`--csv` 會自動輸出。以本機 6 支 log 執行 `--md --baseline run26 --keys test_person_AP50,gap0.001_person_AP50,test_dynamic_obstacle_AP50,gap0.001_dynamic_obstacle_AP50,gap0.001_mAP50`（mean ± std，n=3）：
+
+| 組別 | test person | person 落差 | test dynamic_obstacle | dynamic_obstacle 落差 | mAP50 落差 |
+|---|---|---|---|---|---|
+| run26 對照 | 0.911 ± 0.007 | 0.545 ± 0.039 | 0.860 ± 0.014 | 0.235 ± 0.103 | 0.390 ± 0.071 |
+| run27 加 gate | 0.896 ± 0.015 | 0.128 ± 0.029 | 0.874 ± 0.011 | 0.044 ± 0.002 | 0.086 ± 0.015 |
+
+判讀：
+- 原 test 切分上兩組的 person 都約 0.90，問題不在模型本身學不會 person，而是 person 換到 gate 場景時掉最多（run26 掉 0.55）。加 gate 資料後 person 落差縮小 0.42（超出雜訊）。
+- run27 的 person 落差（0.128）仍約為 dynamic_obstacle（0.044）的 3 倍，且 test person 略降 0.015（以 run26 標準差 0.007 判為超出雜訊，但絕對值小、n=3），後續補 person 樣本時要同時盯住原 test 不退步。
+- dynamic_obstacle 落差下降 0.19，但 run26 的標準差大（0.103），判為雜訊內。
+- gate_test 仍只作評估，不用來挑 epoch、conf 或 seed。
