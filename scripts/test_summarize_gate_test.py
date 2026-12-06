@@ -48,6 +48,8 @@ class ParseTest(unittest.TestCase):
         self.assertNotIn("test_dynamic_obstacle_AP50", m)  # not printed under the test line in LOG
         self.assertAlmostEqual(m["gap0.001_person_AP50"], 0.115)
         self.assertNotIn("gap0.001_dynamic_obstacle_AP50", m)  # needs both splits
+        self.assertAlmostEqual(m["gap0.001_max_class_AP50"], 0.115)  # only person has a gap here
+        self.assertEqual(add_derived(dict(m))["gap0.001_max_class_AP50"], m["gap0.001_max_class_AP50"])
         self.assertEqual(m["gate0.001_min_class_AP50"], 0.785)  # test_/gap_ keys do not leak into min
 
     def test_test_class_lines_stop_at_other_line(self):

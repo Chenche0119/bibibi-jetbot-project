@@ -17,6 +17,7 @@ class collapsing while another holds up). It is not in the default KEYS; pick it
 The per-class lines printed under the test mAP50 line are parsed as test_{class}_AP50, and each class present on
 both splits gets gap0.001_{class}_AP50 = test_{class}_AP50 - gate0.001_{class}_AP50: which class loses the most
 when moving to the gate scene (smaller is better; pick with --keys, --csv includes them).
+gap0.001_max_class_AP50 = the largest of those per-class gaps (the class that loses most; pick with --keys).
 With --csv out.csv, every parsed metric of every run (including per-class AP50 for both conf values,
 not only the columns shown in the table) is written as one row per run, for later comparison.
 With --keys k1,k2,... the table, per-run lines and baseline comparison use those metrics instead of the
@@ -68,6 +69,10 @@ def add_derived(metrics):
         gate = metrics.get(f"gate0.001_{cls}_AP50")
         if gate is not None:
             metrics[f"gap0.001_{cls}_AP50"] = round(metrics[k] - gate, 6)
+    gaps = [v for k, v in metrics.items() if k.startswith("gap0.001_") and k.endswith("_AP50")
+            and k != "gap0.001_max_class_AP50"]
+    if gaps:
+        metrics["gap0.001_max_class_AP50"] = max(gaps)  # the class that loses most in the gate scene
     for conf in ("0.001", "0.25"):
         p, r = metrics.get(f"gate{conf}_P"), metrics.get(f"gate{conf}_R")
         if p is not None and r is not None and p + r > 0:

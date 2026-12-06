@@ -283,3 +283,5 @@
 - run27 的 person 落差（0.128）仍約為 dynamic_obstacle（0.044）的 3 倍，且 test person 略降 0.015（以 run26 標準差 0.007 判為超出雜訊，但絕對值小、n=3），後續補 person 樣本時要同時盯住原 test 不退步。
 - dynamic_obstacle 落差下降 0.19，但 run26 的標準差大（0.103），判為雜訊內。
 - gate_test 仍只作評估，不用來挑 epoch、conf 或 seed。
+
+補充（2026-12-06 例行整理）：過去 24 小時遠端無新提交（最新為 12/05 的各類別 test-vs-gate 落差）。本輪在 `scripts/summarize_gate_test.py` 新增衍生指標 `gap0.001_max_class_AP50` = 各類別 `gap0.001_{class}_AP50` 的最大值（換到 gate 場景時掉最多那一類的落差，越小越好），不加入預設 KEYS，需以 `--keys` 指定，`--csv` 會自動輸出。單元測試通過；未重跑本機 run26/27 log，數值待下次彙整。gate_test 仍只作評估，不用來挑 epoch、conf 或 seed。
