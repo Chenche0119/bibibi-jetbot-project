@@ -50,6 +50,10 @@ class ParseTest(unittest.TestCase):
         self.assertNotIn("gap0.001_dynamic_obstacle_AP50", m)  # needs both splits
         self.assertAlmostEqual(m["gap0.001_max_class_AP50"], 0.115)  # only person has a gap here
         self.assertEqual(add_derived(dict(m))["gap0.001_max_class_AP50"], m["gap0.001_max_class_AP50"])
+        self.assertAlmostEqual(m["gap0.001_mean_class_AP50"], 0.115)
+        two = add_derived({"test_a_AP50": 0.9, "gate0.001_a_AP50": 0.8, "test_b_AP50": 0.7, "gate0.001_b_AP50": 0.7})
+        self.assertAlmostEqual(two["gap0.001_mean_class_AP50"], 0.05)
+        self.assertAlmostEqual(two["gap0.001_max_class_AP50"], 0.1)  # mean key does not feed back into max
         self.assertEqual(m["gate0.001_min_class_AP50"], 0.785)  # test_/gap_ keys do not leak into min
 
     def test_test_class_lines_stop_at_other_line(self):

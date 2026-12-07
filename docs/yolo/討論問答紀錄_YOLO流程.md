@@ -285,3 +285,5 @@
 - gate_test 仍只作評估，不用來挑 epoch、conf 或 seed。
 
 補充（2026-12-06 例行整理）：過去 24 小時遠端無新提交（最新為 12/05 的各類別 test-vs-gate 落差）。本輪在 `scripts/summarize_gate_test.py` 新增衍生指標 `gap0.001_max_class_AP50` = 各類別 `gap0.001_{class}_AP50` 的最大值（換到 gate 場景時掉最多那一類的落差，越小越好），不加入預設 KEYS，需以 `--keys` 指定，`--csv` 會自動輸出。單元測試通過；未重跑本機 run26/27 log，數值待下次彙整。gate_test 仍只作評估，不用來挑 epoch、conf 或 seed。
+
+補充（2026-12-07 例行整理）：過去 24 小時遠端無新提交（最新為 12/06 的 `gap0.001_max_class_AP50`）。本輪在 `scripts/summarize_gate_test.py` 新增衍生指標 `gap0.001_mean_class_AP50` = 各類別 `gap0.001_{class}_AP50` 的算術平均（換到 gate 場景時平均每類掉多少，越小越好；與 max 搭配可分辨「單一類別崩」或「整體普遍掉」），不加入預設 KEYS，需以 `--keys` 指定，`--csv` 會自動輸出。已避免 mean 與 max 兩個衍生鍵回頭納入彼此計算。單元測試通過；未重跑本機 run26/27 log，數值待下次彙整。gate_test 仍只作評估，不用來挑 epoch、conf 或 seed。
