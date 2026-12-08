@@ -287,3 +287,15 @@
 補充（2026-12-06 例行整理）：過去 24 小時遠端無新提交（最新為 12/05 的各類別 test-vs-gate 落差）。本輪在 `scripts/summarize_gate_test.py` 新增衍生指標 `gap0.001_max_class_AP50` = 各類別 `gap0.001_{class}_AP50` 的最大值（換到 gate 場景時掉最多那一類的落差，越小越好），不加入預設 KEYS，需以 `--keys` 指定，`--csv` 會自動輸出。單元測試通過；未重跑本機 run26/27 log，數值待下次彙整。gate_test 仍只作評估，不用來挑 epoch、conf 或 seed。
 
 補充（2026-12-07 例行整理）：過去 24 小時遠端無新提交（最新為 12/06 的 `gap0.001_max_class_AP50`）。本輪在 `scripts/summarize_gate_test.py` 新增衍生指標 `gap0.001_mean_class_AP50` = 各類別 `gap0.001_{class}_AP50` 的算術平均（換到 gate 場景時平均每類掉多少，越小越好；與 max 搭配可分辨「單一類別崩」或「整體普遍掉」），不加入預設 KEYS，需以 `--keys` 指定，`--csv` 會自動輸出。已避免 mean 與 max 兩個衍生鍵回頭納入彼此計算。單元測試通過；未重跑本機 run26/27 log，數值待下次彙整。gate_test 仍只作評估，不用來挑 epoch、conf 或 seed。
+
+補充（2026-12-08 例行整理）：過去 24 小時遠端只有 12/07 的 `gap0.001_mean_class_AP50` 提交（已在本分支），無其他新提交。本輪不新增指標，補算 12/06、12/07 兩次留下的待彙整數值。以本機 run26／27 的 6 支 log 執行 `python3 scripts/summarize_gate_test.py ~/yolo_tmp/v4/logs --md --baseline run26 --keys gap0.001_person_AP50,gap0.001_dynamic_obstacle_AP50,gap0.001_max_class_AP50,gap0.001_mean_class_AP50`（conf=0.001，mean ± std，n=3）：
+
+| 組別 | person gap | dynamic_obstacle gap | max class gap | mean class gap |
+|---|---|---|---|---|
+| run26 對照 | 0.545 ± 0.039 | 0.235 ± 0.103 | 0.545 ± 0.039 | 0.390 ± 0.071 |
+| run27 加 gate | 0.128 ± 0.029 | 0.044 ± 0.002 | 0.128 ± 0.029 | 0.086 ± 0.015 |
+| run27 − run26 | −0.416（超出雜訊） | −0.191（雜訊內） | −0.416（超出雜訊） | −0.303（超出雜訊） |
+
+- 6 支 run 的 max class gap 都等於 person gap：換到 gate 場景時掉最多的一律是 person。
+- dynamic_obstacle 的落差雖然平均縮小 0.19，但 run26 三個 seed 差異大（0.157–0.351），依 2 倍標準差規則仍算雜訊內，不宜單獨宣稱改善。
+- 限制不變：gate 兩段影片同地點、相隔約 10 分鐘，person 框數少，改善幅度可能高估；gate_test 只作評估，不用來挑 epoch、conf 或 seed。
