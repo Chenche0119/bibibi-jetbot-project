@@ -54,6 +54,8 @@ class ParseTest(unittest.TestCase):
         two = add_derived({"test_a_AP50": 0.9, "gate0.001_a_AP50": 0.8, "test_b_AP50": 0.7, "gate0.001_b_AP50": 0.7})
         self.assertAlmostEqual(two["gap0.001_mean_class_AP50"], 0.05)
         self.assertAlmostEqual(two["gap0.001_max_class_AP50"], 0.1)  # mean key does not feed back into max
+        self.assertAlmostEqual(two["gap0.001_min_class_AP50"], 0.0)  # min key does not feed back either
+        self.assertAlmostEqual(m["gap0.001_min_class_AP50"], 0.115)
         self.assertEqual(m["gate0.001_min_class_AP50"], 0.785)  # test_/gap_ keys do not leak into min
 
     def test_test_class_lines_stop_at_other_line(self):

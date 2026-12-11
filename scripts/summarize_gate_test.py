@@ -19,6 +19,7 @@ both splits gets gap0.001_{class}_AP50 = test_{class}_AP50 - gate0.001_{class}_A
 when moving to the gate scene (smaller is better; pick with --keys, --csv includes them).
 gap0.001_max_class_AP50 = the largest of those per-class gaps (the class that loses most; pick with --keys).
 gap0.001_mean_class_AP50 = their unweighted mean (the average per-class loss; pick with --keys).
+gap0.001_min_class_AP50 = the smallest of those gaps (the most robust class; negative means it gains; pick with --keys).
 With --csv out.csv, every parsed metric of every run (including per-class AP50 for both conf values,
 not only the columns shown in the table) is written as one row per run, for later comparison.
 With --keys k1,k2,... the table, per-run lines and baseline comparison use those metrics instead of the
@@ -71,10 +72,12 @@ def add_derived(metrics):
         if gate is not None:
             metrics[f"gap0.001_{cls}_AP50"] = round(metrics[k] - gate, 6)
     gaps = [v for k, v in metrics.items() if k.startswith("gap0.001_") and k.endswith("_AP50")
-            and k not in ("gap0.001_max_class_AP50", "gap0.001_mean_class_AP50")]
+            and k not in ("gap0.001_max_class_AP50", "gap0.001_mean_class_AP50",
+                                                  "gap0.001_min_class_AP50")]
     if gaps:
         metrics["gap0.001_max_class_AP50"] = max(gaps)  # the class that loses most in the gate scene
         metrics["gap0.001_mean_class_AP50"] = round(sum(gaps) / len(gaps), 6)  # average loss over classes
+        metrics["gap0.001_min_class_AP50"] = min(gaps)  # the most robust class (negative = gains on gate)
     for conf in ("0.001", "0.25"):
         p, r = metrics.get(f"gate{conf}_P"), metrics.get(f"gate{conf}_R")
         if p is not None and r is not None and p + r > 0:
