@@ -323,3 +323,25 @@ python3 scripts/eval_size_recall.py <gate_test> <run26*/best.pt run27*/best.pt> 
 - run27 剩下最弱的是 16 px 以下的 person（0.43 ± 0.29，seed 間 0.14–0.71，僅 14 框，不穩定）。≥32 px 的 person（0.77）也低於 dyn（0.95），所以 person 的問題不只是大小。
 - 下一步候選（尚未執行）：(1) 補遠距 person 標註資料；(2) 以 imgsz=416 訓練的 run27 對照組，需同時量 Jetson 上的速度代價；(3) P2 小目標偵測頭，成本最高，放最後。
 - 限制：gate 兩段影片同地點、相隔約 10 分鐘，改善可能高估；person 各分組框數少。本表只作診斷，不用 gate_test 挑 imgsz、conf、epoch 或 seed；要定案須用另一段新場景資料驗證。召回數值與訓練 log 的 ultralytics R 算法不同（固定 conf、整體框數計），不可直接混比。
+
+補充（2026-12-15 例行整理）：過去 24 小時遠端只有 12/14 的依目標大小召回率提交 `0784211`（已在本分支）。本輪針對 12/14 列出的兩個候選（imgsz=416 訓練、P2 小目標偵測頭），在訓練前先量模型本身的代價。新增 `scripts/compare_model_design.py`（附 `test_compare_model_design.py`），不訓練、不讀資料集：
+
+```
+python3 scripts/compare_model_design.py yolov8n.yaml:320 yolov8n.yaml:416 yolov8n-p2.yaml:320 yolov8n-p2.yaml:416 yolov8n.yaml:640 --weights yolov8n.pt --repeat 100
+```
+
+nc=2，ultralytics 8.4.183。cpu 倍數為 Mac 單執行緒前向（不含 NMS）跑兩次的範圍，當時本機負載高（load average 約 18），只能看相對排序，不代表 Jetson 速度。
+
+| 設計 | imgsz | 參數量 (M) | GFLOPs（倍數） | 預測點數（倍數） | 可沿用 yolov8n.pt 的權重張量 | cpu 時間倍數 |
+|---|---|---|---|---|---|---|
+| yolov8n | 320 | 3.01 | 2.05 (1.00) | 2100 (1.00) | 90% | 1.00 |
+| yolov8n | 416 | 3.01 | 3.46 (1.69) | 3549 (1.69) | 90% | 1.68–1.89 |
+| yolov8n-p2 | 320 | 2.93 | 3.09 (1.51) | 8500 (4.05) | 50% | 1.44–1.61 |
+| yolov8n-p2 | 416 | 2.93 | 5.22 (2.55) | 14365 (6.84) | 50% | 2.57–3.00 |
+| yolov8n | 640 | 3.01 | 8.19 (4.00) | 8400 (4.00) | 90% | 3.79–4.33 |
+
+判讀：
+- 更正 12/14 的說法「P2 成本最高」：以前向運算量看，P2@320 (1.51 倍) 低於 yolov8n@416 (1.69 倍)。
+- P2 的代價在別處：預測點約 4 倍（NMS 等後處理負擔較重，本次未量），且只有一半權重張量能沿用預訓練，Jetson 匯出流程也需重新驗證。
+- 建議下一組 run28 先做 run27 配方只改 imgsz=416（seed 0/1/2）：架構與匯出流程不變，單一變因。本機 run27 在 320 每個 seed 約 0.43 小時。若 16 px 以下 person 仍弱，再做 P2@320。
+- 限制：本表只比成本，不代表任何一個設計的準確度；run28 尚未訓練。
