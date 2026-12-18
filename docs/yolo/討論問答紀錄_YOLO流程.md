@@ -349,3 +349,5 @@ nc=2，ultralytics 8.4.183。cpu 倍數為 Mac 單執行緒前向（不含 NMS�
 補充（2026-12-16 例行整理）：過去 24 小時遠端只有 12/15 的成本比較提交 `0e508f2`（已在本分支）。依其建議新增 run28 訓練腳本（尚未訓練）：`colab_runs/local/YOLOv8n_run28{,s1,s2}_v4gate_flip_mosaic_scale_img416_*.py`，由 run27 / run27s1 / run27s2 複製，只把訓練與 test / val / gate_test 評估的 imgsz 由 320 改為 416，其餘（資料、增強、seed 0/1/2）不變，維持單一變因。結果出來前不下結論；評估 416 時需同時量 Jetson 速度（cpu 前向約 1.7 倍）。
 
 補充（2026-12-17 例行整理）：過去 24 小時遠端無新提交（最新為 12/16 的 run28 腳本 `0fbe349`）。三支 run28 腳本（seed 0/1/2）已用 py_compile 確認語法無誤，imgsz 皆為 416；run28 仍未訓練，無結果可記錄。訓練需數小時，無人值守的例行任務不啟動，待人工開訓。
+
+補充（2026-12-18 例行整理）：過去 24 小時遠端只有 12/17 的紀錄提交 `6cdee21`（已在本分支）。新增 `scripts/run_run28.sh`：開訓前檢查（資料、ultralytics 8.4.183 / torch 2.15.0、GPU、電源、磁碟），通過後依序訓練 run28 三個 seed，log 命名可直接給 `summarize_gate_test.py`。人工開訓只需接上電源後執行 `bash scripts/run_run28.sh`。舊的 `~/yolo_tmp/venv` 連結已失效，本機 `python3`（miniconda）的版本與 run27 log 相同。今天檢查時本機用電池，未啟動訓練；run28 仍無結果。流程部分只用假的直譯器試跑過，尚未實際訓練。
